@@ -1,0 +1,268 @@
+**[section_01]**
+Clarifying the state changes and the requested output
+**[atomic_01_01]**
+Each test case starts with exactly one core of energy $n$. Over time, we maintain a multiset of core energies. A single activation always targets exactly one existing core (one element of the multiset) and replaces it with several new cores whose energies are computed using a floor division rule.
+
+**[atomic_01_02]**
+An activation is only allowed on a core with energy $x \ge 7$. There are exactly two machines:
+1. **Quarter-Press**: remove the chosen core and create $2$ new cores, each with energy $\left\lfloor \frac{x}{4} \right\rfloor$.
+2. **Heptic Loom**: remove the chosen core and create $3$ new cores, each with energy $\left\lfloor \frac{x}{7} \right\rfloor$.
+In both cases, the original core disappears from the multiset, and only the produced cores remain.
+
+**[atomic_01_03]**
+The use of floor division means the mapping from $x$ to child energy is not one-to-one. For example, any $x \in [28,31]$ satisfies $\left\lfloor \frac{x}{4} \right\rfloor = 7$. This matters because many different operation sequences may lead to the same intermediate energies.
+
+**[atomic_01_04]**
+You may stop after any number of activations, including zero. The multiset you have at the moment you stop is considered the final result, and the number of cores in that multiset is what we ultimately want to maximize.
+
+**[atomic_01_05]**
+For each test case, the output is two integers $(C, O)$:
+- $C$ is the maximum possible number of final cores achievable from the starting energy $n$.
+- $O$ is the minimum number of activations among all strategies that achieve this same maximum $C$.
+This is a strict tie-break: we first maximize $C$, and only then minimize $O$ among those maximal-$C$ strategies.
+
+**[atomic_01_06]**
+Each test case is independent. The answer for a particular $n$ depends only on applying the allowed operations within that test case, and there is no interaction between different test cases in the input.
+
+---
+
+**[section_02]**
+Enumerating test cases and edge conditions to validate behavior
+**[atomic_02_01]**
+Terminal-energy cases $n \le 6$ are fundamental checks because no activation is allowed. For each $n \in \{1,2,3,4,5,6\}$, the process must end immediately with exactly one core and zero activations, regardless of any intended strategy.
+
+**[atomic_02_02]**
+The boundary case $n = 7$ is the smallest value where an activation is permitted. It is a key sanity test because both machines produce child energies of $1$, so the process ends in a single activation, and the larger fan-out option should dominate the maximum core count.
+
+**[atomic_02_03]**
+Values around multiples of $4$ should be tested to ensure floor behavior is correct, such as $n \in \{15,16,17\}$ and $n \in \{27,28,29\}$. These confirm that $\left\lfloor \frac{x}{4} \right\rfloor$ changes exactly when expected.
+
+**[atomic_02_04]**
+Values around multiples of $7$ should be tested similarly, such as $n \in \{48,49,50\}$. These confirm that $\left\lfloor \frac{x}{7} \right\rfloor$ is handled correctly at the boundary where the quotient increments.
+
+**[atomic_02_05]**
+Cases that tend to generate repeated child energies through different paths are good for verifying the uniqueness enforced by the tie-break. Even if multiple strategies yield the same maximum $C$, the reported $O$ must be the smallest among them.
+
+**[atomic_02_06]**
+Stress tests should include very large $n$ (for example, $n = 10^{18}$) and also large $t$ with many independent cases. This validates that the implementation handles the full numeric range and that results are produced correctly and consistently across many test cases.
+
+---
+
+**[section_03]**
+Implementing brute-force multiset simulation (first failed approach)
+**[atomic_03_01]**
+A direct attempt is to simulate the process exactly: maintain the multiset of current energies, repeatedly pick any core with $x \ge 7$, choose one of the two machines, update the multiset accordingly, and explore all possible choices until no more activations are possible or until we decide to stop.
+
+**[atomic_03_02]**
+This quickly becomes infeasible because the branching factor is huge. At each step, there may be many eligible cores to pick from, and for each chosen core there are two machine choices. The number of distinct sequences grows explosively as the multiset size increases.
+
+**[atomic_03_03]**
+Even if we try to avoid re-exploring equivalent states, we face the difficulty that the state is a multiset. To recognize duplicates, we would need a canonical representation (like a sorted tuple of energies). Canonicalizing repeatedly becomes expensive, and storing many large canonical states becomes memory-heavy.
+
+**[atomic_03_04]**
+The multiset grows rapidly: each activation increases the number of cores by $+1$ (Quarter-Press) or $+2$ (Heptic Loom). So the state size itself grows with the depth of exploration, making every subsequent operation (like copying or sorting) more expensive.
+
+**[atomic_03_05]**
+Time complexity is super-exponential in the number of activations $m$ because the process branches on both “which core” and “which machine,” and the number of cores grows with $m$. Space complexity also becomes enormous because each explored state contains many energies.
+
+**[atomic_03_06]**
+This approach fails under the problem constraints: it cannot handle large $n$ or many test cases. The failure suggests we need a representation that avoids tracking full multisets and instead captures the process more compactly.
+
+---
+
+**[section_04]**
+Reducing to single-core recursion without memoization (second failed approach)
+**[atomic_04_01]**
+A key refinement is to think in terms of what happens to a single core of energy $x$. When we split a core, all resulting cores evolve independently, and within each split operation the produced cores are identical in energy. This motivates defining the best outcome for one core, then combining results.
+
+**[atomic_04_02]**
+Define $f(x)$ to be the best pair $(C, O)$ obtainable starting from one core of energy $x$. If $x \le 6$, no activation is permitted, so the result is forced: one final core and zero activations.
+
+**[atomic_04_03]**
+For $x \ge 7$, the first move must be one of the two machines:
+- Quarter-Press produces $2$ identical child cores with energy $\left\lfloor \frac{x}{4} \right\rfloor$.
+- Heptic Loom produces $3$ identical child cores with energy $\left\lfloor \frac{x}{7} \right\rfloor$.
+The total final cores and total activations can be expressed from the child result because there are multiple identical subproblems.
+
+**[atomic_04_04]**
+If implemented as plain recursion, the same subproblems are recomputed many times. Different ancestors can lead to the same value of $\left\lfloor \frac{x}{4} \right\rfloor$ or $\left\lfloor \frac{x}{7} \right\rfloor$, causing repeated expansion of identical recursion subtrees.
+
+**[atomic_04_05]**
+The resulting time complexity becomes exponential in recursion depth $d$ (with $d$ on the order of $\log n$), commonly described as $O(2^d)$ subcalls in the worst case. This is a strict improvement over multiset brute force but still far too slow when scaled to $t = 10^4$.
+
+**[atomic_04_06]**
+Therefore, the single-core recursion has the right structure but still fails due to duplicated work. The next step must ensure that each distinct energy $x$ is solved once and reused thereafter.
+
+---
+
+**[section_05]**
+Adding memoization over energies (final efficient approach)
+**[atomic_05_01]**
+We keep the same definition $f(x) = (C_x, O_x)$:
+- $C_x$ is the maximum final number of cores obtainable from one core of energy $x$.
+- $O_x$ is the minimum activations among strategies that achieve $C_x$.
+When comparing two candidate results, we choose the one with larger $C$; if $C$ ties, we choose the smaller $O$.
+
+**[atomic_05_02]**
+The base case is:
+$$
+x \le 6 \Rightarrow f(x) = (1, 0)
+$$
+This is forced because no move is allowed. It also guarantees termination because every allowed activation strictly decreases energy via division.
+
+**[atomic_05_03]**
+For $x \ge 7$, let:
+$$
+a = \left\lfloor \frac{x}{4} \right\rfloor,\quad b = \left\lfloor \frac{x}{7} \right\rfloor
+$$
+If $f(a) = (C_a, O_a)$, Quarter-Press yields:
+$$
+(2C_a,\ 1 + 2O_a)
+$$
+If $f(b) = (C_b, O_b)$, Heptic Loom yields:
+$$
+(3C_b,\ 1 + 3O_b)
+$$
+We pick the better option using the lexicographic rule above.
+
+**[atomic_05_04]**
+Memoization stores computed values of $f(x)$ in a map keyed by energy $x$. When $f(x)$ is needed again, it is retrieved instantly instead of recomputed. This converts the recursion tree into a DAG evaluation where each node (energy value) is processed once.
+
+**[atomic_05_05]**
+To avoid recursion depth limitations and keep evaluation order explicit, we can compute values using an explicit stack: push the initial $n$, ensure children are computed first, then compute the parent. This preserves the same dependencies as recursion without relying on the call stack.
+
+**[atomic_05_06]**
+With memoization, time complexity per test case is $O(S)$ and space complexity is $O(S)$, where $S$ is the number of distinct energies reachable from $n$ by repeated application of $x \mapsto \left\lfloor \frac{x}{4} \right\rfloor$ and $x \mapsto \left\lfloor \frac{x}{7} \right\rfloor$. Since reachable values have the form $\left\lfloor \frac{n}{4^i 7^j} \right\rfloor$, $S$ is typically small and grows slowly with $n$.
+
+---
+
+**[section_06]**
+Validating correctness via invariants and tie-breaking
+**[atomic_06_01]**
+An important invariant for maximizing $C$ is that any allowed activation increases the number of cores immediately: replacing one core by $2$ or $3$ cores increases the count by $+1$ or $+2$. This means if there exists any core with $x \ge 7$, performing an activation can never reduce the final maximum possible number of cores.
+
+**[atomic_06_02]**
+From that invariant, any strategy that achieves the maximum $C$ will never stop early while a move is still possible. Stopping with an eligible core present would forfeit an immediate increase in core count, contradicting maximality of $C$.
+
+**[atomic_06_03]**
+Once we accept that all eligible cores will eventually be split in a maximum-core strategy, the only remaining decision is which machine to apply at each split. Because each split produces identical children and the children evolve independently, the optimal result after the first move depends only on the optimal results of the child energy.
+
+**[atomic_06_04]**
+This provides optimal substructure: if a chosen first move produces children of energy $y$, then applying a non-optimal method to any child cannot improve $C$, and among strategies with maximum $C$ it cannot improve the tie-break $O$ either. Therefore, combining $f(y)$ for each child is necessary for global optimality.
+
+**[atomic_06_05]**
+The comparison rule used in transitions exactly matches the problem requirement: prioritize larger $C$, and only if $C$ ties, minimize $O$. This ensures we never pick fewer cores to save activations, which would violate the primary objective.
+
+**[atomic_06_06]**
+Because the tie-break is strict (minimum activations among maximum-core strategies), the pair $(C, O)$ is uniquely determined. The memoized computation always selects one of the two machine outcomes with this ordering, so it deterministically returns the unique correct answer.
+
+---
+
+**[section_07]**
+Quantifying complexity improvements and addressing performance pitfalls
+**[atomic_07_01]**
+The sequence of refinements strictly improves asymptotic complexity:
+- Multiset brute force: super-exponential in the number of activations $m$ due to branching and rapidly growing state size.
+- Plain recursion on $f(x)$: exponential $O(2^d)$ in recursion depth $d$ due to repeated subcalls.
+- Memoized DP: $O(S)$ where $S$ is the number of distinct reachable energies, typically much smaller than the number of recursion calls without caching.
+
+**[atomic_07_02]**
+The main performance pitfall resolved by memoization is the floor-division “collision” effect: many different energies can map to the same child energy, creating repeated subproblems. Caching ensures each collision results in reuse rather than recomputation.
+
+**[atomic_07_03]**
+A second pitfall is correct counting of activations: the “$+1$” for the current split must be included exactly once per activated core, and then the child activation counts must be multiplied by the number of identical children ($2$ or $3$). Missing the multiplication would undercount activations and break tie comparisons.
+
+**[atomic_07_04]**
+Another pitfall is that $C$ can become very large because it is a product of many factors of $2$ and $3$. The implementation must use integer arithmetic that supports large values, and it must not assume the answer fits in 32-bit or 64-bit ranges.
+
+**[atomic_07_05]**
+Across $t$ test cases, repeated setup overhead matters. Using fast buffered I/O and keeping per-test memory bounded prevents slowdown from input size and prevents uncontrolled memory growth.
+
+**[atomic_07_06]**
+A compact set of correctness-focused checks includes:
+- All $n \le 6$ produce $C=1$ and $O=0$.
+- $n=7$ confirms the smallest allowed split behavior.
+- Values near division boundaries (like $28$ and $49$) confirm floor correctness.
+- Very large $n$ confirms the approach remains stable and produces outputs without numeric issues.
+
+---
+
+**[section_08]**
+Providing a guideline-compliant Python reference implementation
+**[atomic_08_01]**
+The following Python implementation uses memoization and an explicit stack to compute dependencies before computing $f(x)$. It follows the required comparison rule (maximize $C$, then minimize $O$) and uses buffered I/O suitable for many test cases.
+
+**[atomic_08_02]**
+The code includes docstrings and type hints without importing the `typing` module. To remain compatible across Python versions commonly used in contest environments, it avoids subscripting built-in collection types in annotations (for example, it uses `tuple` instead of `tuple[int, int]`).
+
+**[atomic_08_03]**
+```python
+"""
+Solve the core-splitting problem using memoized DP per test case.
+"""
+
+import sys
+
+
+def solve_one(n: int) -> tuple:
+    """Return (max_cores, min_activations_among_max) for a single n."""
+    memo = {i: (1, 0) for i in range(1, 7)}
+
+    stack = [n]
+    while stack:
+        x = stack[-1]
+        if x in memo:
+            stack.pop()
+            continue
+
+        a = x // 4
+        b = x // 7
+
+        if a not in memo:
+            stack.append(a)
+            continue
+        if b not in memo:
+            stack.append(b)
+            continue
+
+        ca, oa = memo[a]
+        cb, ob = memo[b]
+
+        opt_quarter = (2 * ca, 1 + 2 * oa)
+        opt_heptic = (3 * cb, 1 + 3 * ob)
+
+        if opt_quarter[0] > opt_heptic[0]:
+            memo[x] = opt_quarter
+        elif opt_quarter[0] < opt_heptic[0]:
+            memo[x] = opt_heptic
+        else:
+            if opt_quarter[1] < opt_heptic[1]:
+                memo[x] = opt_quarter
+            else:
+                memo[x] = opt_heptic
+
+        stack.pop()
+
+    return memo[n]
+
+
+def main() -> None:
+    """Read input, solve all test cases, and write outputs."""
+    data = sys.stdin.buffer.read().split()
+    t = int(data[0])
+
+    out_lines = []
+    for i in range(1, t + 1):
+        n = int(data[i])
+        c, o = solve_one(n)
+        out_lines.append(f"{c} {o}")
+
+    sys.stdout.write("\n".join(out_lines))
+
+
+if __name__ == "__main__":
+    main()
+```
+
+**[atomic_08_04]**
+This implementation computes each distinct energy state at most once per test case, never constructs large multisets of cores explicitly, and applies the required tie-break consistently, producing the unique correct $(C, O)$ for each input $n$.

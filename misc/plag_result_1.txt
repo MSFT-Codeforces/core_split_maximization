@@ -1,0 +1,2 @@
+- Stone Division, Revisited (HackerRank) — `https://www.hackerrank.com/challenges/stone-division-2/problem` ([hackerrank.com](https://www.hackerrank.com/challenges/stone-division-2/problem?utm_source=openai))  
+- Stone Division (HackerRank) — `https://www.hackerrank.com/challenges/stone-division/problem` ([hackerrank.com](https://www.hackerrank.com/challenges/stone-division/problem?utm_source=openai))

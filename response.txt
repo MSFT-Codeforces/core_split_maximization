@@ -1,0 +1,209 @@
+**1. Problem Understanding**
+
+For each test case, we start with one core of energy $n$ and may apply activations
+to any core with energy $x \ge 7$:
+
+- **Quarter-Press**: replace it by $2$ cores, each with energy
+  $\left\lfloor \frac{x}{4} \right\rfloor$.
+- **Heptic Loom**: replace it by $3$ cores, each with energy
+  $\left\lfloor \frac{x}{7} \right\rfloor$.
+
+We may stop at any time. For each test case we must output:
+
+- $C$: the maximum possible number of cores at the end.
+- $O$: among all strategies that achieve that maximum $C$, the minimum number of
+  activations.
+
+Key observations:
+
+1. Any allowed activation increases the number of cores immediately (from $1$ to
+   $2$ or $3$). So a strategy that maximizes $C$ will never stop while there is a
+   core with energy $\ge 7$.
+2. After splitting one core, the resulting cores evolve independently, and each
+   machine creates identical children. This allows a dynamic programming view
+   based on the energy of a single core.
+
+---
+
+**2. Optimal Approach**
+
+Define a function $f(x) = (C_x, O_x)$ for a single core of energy $x$:
+
+- $C_x$ is the maximum final number of cores obtainable from one core of energy
+  $x$.
+- $O_x$ is the minimum activations among strategies that achieve $C_x$.
+
+Base case:
+
+- If $x \le 6$, no activation is possible, so $f(x) = (1, 0)$.
+
+Transition for $x \ge 7$:
+
+Let
+$$
+a = \left\lfloor \frac{x}{4} \right\rfloor,\quad
+b = \left\lfloor \frac{x}{7} \right\rfloor
+$$
+
+- Quarter-Press produces two identical subproblems of size $a$:
+$$
+(2C_a,\ 1 + 2O_a)
+$$
+- Heptic Loom produces three identical subproblems of size $b$:
+$$
+(3C_b,\ 1 + 3O_b)
+$$
+
+We choose the better pair by:
+1. larger $C$
+2. if tied, smaller $O$
+
+We compute $f(x)$ with memoization in a dictionary and evaluate dependencies
+iteratively using an explicit stack (avoids recursion depth issues).
+
+---
+
+**3. Code**
+```python
+"""
+Memoized DP solution for maximizing the number of cores after repeated splits,
+with a tie-breaker minimizing the number of activations.
+"""
+
+import sys
+
+
+def compute_best_result(start_energy: int) -> tuple:
+    """
+    Compute the pair (max_cores, min_activations_among_max) for one test case.
+
+    Args:
+        start_energy: The initial core energy n.
+
+    Returns:
+        A tuple (max_cores, min_activations_among_max).
+    """
+    memoized_result = {energy: (1, 0) for energy in range(1, 7)}
+
+    pending_stack = [start_energy]
+    while pending_stack:
+        current_energy = pending_stack[-1]
+
+        if current_energy in memoized_result:
+            pending_stack.pop()
+            continue
+
+        quarter_child_energy = current_energy // 4
+        heptic_child_energy = current_energy // 7
+
+        if quarter_child_energy not in memoized_result:
+            pending_stack.append(quarter_child_energy)
+            continue
+
+        if heptic_child_energy not in memoized_result:
+            pending_stack.append(heptic_child_energy)
+            continue
+
+        quarter_child_cores, quarter_child_activations = memoized_result[
+            quarter_child_energy
+        ]
+        heptic_child_cores, heptic_child_activations = memoized_result[
+            heptic_child_energy
+        ]
+
+        quarter_option = (
+            2 * quarter_child_cores,
+            1 + 2 * quarter_child_activations,
+        )
+        heptic_option = (
+            3 * heptic_child_cores,
+            1 + 3 * heptic_child_activations,
+        )
+
+        if quarter_option[0] > heptic_option[0]:
+            memoized_result[current_energy] = quarter_option
+        elif quarter_option[0] < heptic_option[0]:
+            memoized_result[current_energy] = heptic_option
+        else:
+            if quarter_option[1] < heptic_option[1]:
+                memoized_result[current_energy] = quarter_option
+            else:
+                memoized_result[current_energy] = heptic_option
+
+        pending_stack.pop()
+
+    if start_energy <= 6:
+        return 1, 0
+    return memoized_result[start_energy]
+
+
+def main() -> None:
+    """
+    Read input, solve all test cases, and print results.
+
+    Input format:
+        t
+        n1
+        n2
+        ...
+        nt
+
+    Output format:
+        For each test case, print: C O
+    """
+    input_stream = sys.stdin.buffer
+
+    first_line = input_stream.readline()
+    test_cases = int(first_line)
+
+    output_lines = []
+    for test_case_index in range(test_cases):
+        line = input_stream.readline()
+        energy_value = int(line)
+        max_cores, min_activations = compute_best_result(energy_value)
+        output_lines.append(f"{max_cores} {min_activations}")
+
+    sys.stdout.write("\n".join(output_lines))
+
+
+if __name__ == "__main__":
+    main()
+```
+
+**4. Code Explanation**
+
+- `compute_best_result(start_energy)` computes $f(start\_energy)$ with a
+  memoization dictionary `memoized_result`.
+- Energies $1$ to $6$ are terminal and are initialized to `(1, 0)`.
+- For any `current_energy >= 7`, we compute child energies:
+  - `quarter_child_energy = current_energy // 4`
+  - `heptic_child_energy = current_energy // 7`
+- The stack ensures both child states are computed before combining them into the
+  two candidate results:
+  - Quarter-Press: `(2 * C_child, 1 + 2 * O_child)`
+  - Heptic Loom: `(3 * C_child, 1 + 3 * O_child)`
+- The chosen result maximizes cores first, and if tied, minimizes activations.
+
+Example for $n = 7$:
+- Quarter-Press: children energy $1$, so $(2 \cdot 1,\ 1 + 2 \cdot 0) = (2, 1)$
+- Heptic Loom: children energy $1$, so $(3 \cdot 1,\ 1 + 3 \cdot 0) = (3, 1)$
+Thus the output is `3 1`.
+
+---
+
+**5. Time and Space Complexity**
+
+Let $S$ be the number of distinct energies reachable from $n$ using the mappings
+$x \mapsto \left\lfloor \frac{x}{4} \right\rfloor$ and
+$x \mapsto \left\lfloor \frac{x}{7} \right\rfloor$.
+
+- Time per test case: $O(S)$ (each reachable energy is computed once)
+- Space per test case: $O(S)$ (memoization table and stack)
+
+---
+
+**6. Conclusion**
+
+By defining a DP on a single core energy, combining identical independent
+subproblems, and memoizing results, we can compute the unique required pair
+$(C, O)$ efficiently for each test case, even when $n$ is as large as $10^{18}$.

@@ -1,0 +1,181 @@
+# Problem: The Clockwork Foundry of Halvyr
+
+In the clockwork city of **Halvyr**, an artificer discovers a single glowing **core** whose energy is an integer \(n\). The foundry has two ancient machines that can reshape a core—each use of a machine counts as **one activation**.
+
+You may repeat the following procedure any number of times (possibly zero):
+
+- Pick **one** core with energy \(x\) such that \(x \ge 7\), then choose **exactly one** machine:
+
+1. **The Quarter-Press**: destroy the core and create **2** new cores, each with energy  
+   \[
+   \left\lfloor \frac{x}{4} \right\rfloor
+   \]
+2. **The Heptic Loom**: destroy the core and create **3** new cores, each with energy  
+   \[
+   \left\lfloor \frac{x}{7} \right\rfloor
+   \]
+
+You may stop whenever you want; the multiset of cores you have at that moment is your final result.
+
+For each test case, output two integers:
+
+- \(C\): the **maximum possible number of cores** you can end with.
+- \(O\): among all methods that achieve that maximum \(C\), the **minimum possible number of machine activations**.
+
+This tie-break guarantees the answer is uniquely defined.
+
+---
+
+## Input Format
+- The first line contains an integer \(t\) \((1 \le t \le 10^4)\) — number of test cases.
+- Each of the next \(t\) lines contains one integer \(n\) \((1 \le n \le 10^{18})\).
+
+## Output Format
+For each test case, print `C O` on its own line.
+
+---
+
+## Sample Input
+```
+4
+1
+7
+28
+49
+```
+
+## Sample Output
+```
+1 0
+3 1
+6 3
+9 4
+```
+
+---
+
+# Editorial
+
+## Key observation: to maximize the number of cores, you never stop early
+If a core has \(x \ge 7\), you are allowed to activate a machine on it, and either choice replaces **one** core with **two or three** cores. That immediately increases the core count.
+
+So, any strategy that maximizes the final number of cores will keep activating machines until **all cores have energy \(\le 6\)** (because then no more moves are allowed).
+
+---
+
+## DP / Memoization definition
+Let \(f(x) = (C_x, O_x)\) where:
+
+- \(C_x\) = maximum final number of cores obtainable from one core of energy \(x\)
+- \(O_x\) = minimum activations needed among strategies that achieve \(C_x\)
+
+### Base case
+If \(x \le 6\), no machine can be used:
+\[
+f(x) = (1, 0)
+\]
+
+### Transition for \(x \ge 7\)
+Let
+\[
+a=\left\lfloor \frac{x}{4}\right\rfloor,\quad b=\left\lfloor \frac{x}{7}\right\rfloor
+\]
+
+- Quarter-Press produces 2 identical subproblems of size \(a\):
+  \[
+  (C,O) = (2C_a,\; 1 + 2O_a)
+  \]
+- Heptic Loom produces 3 identical subproblems of size \(b\):
+  \[
+  (C,O) = (3C_b,\; 1 + 3O_b)
+  \]
+
+Choose the better pair by:
+1. larger \(C\)
+2. if tied, smaller \(O\)
+
+This exactly matches the problem’s “maximize cores, then minimize activations” requirement.
+
+---
+
+## Why memoization is fast enough
+From \(n\), all reachable values look like:
+\[
+\left\lfloor \frac{n}{4^i 7^j} \right\rfloor
+\]
+For \(n \le 10^{18}\), there are only a small number of distinct such values (typically a few hundred). So we compute each state once using memoization.
+
+With up to \(10^4\) test cases, we keep a **separate memo per test** to keep memory predictable.
+
+---
+
+## Correctness sketch
+Induct on \(x\):
+
+- For \(x \le 6\), no move is possible, so \((1,0)\) is forced.
+- For \(x \ge 7\), the first activation must be one of the two machines. After that, the result is a fixed number of independent identical subproblems. By induction, using \(f(a)\) or \(f(b)\) is optimal for those subproblems, and comparing the two options (max \(C\), then min \(O\)) yields the optimal \(f(x)\).
+
+Thus the algorithm returns the required \((C,O)\).
+
+---
+
+# Reference Implementation (Python 3)
+
+```python
+import sys
+
+def solve_one(n: int):
+    # memo[x] = (max_cores, min_activations_for_that_max)
+    memo = {i: (1, 0) for i in range(1, 7)}  # energies 1..6 are terminal
+
+    # Compute f(n) using an explicit stack (avoids recursion depth issues)
+    stack = [n]
+    while stack:
+        x = stack[-1]
+
+        if x in memo:
+            stack.pop()
+            continue
+
+        a = x // 4
+        b = x // 7
+
+        # Ensure dependencies computed first
+        if a not in memo:
+            stack.append(a)
+            continue
+        if b not in memo:
+            stack.append(b)
+            continue
+
+        ca, oa = memo[a]
+        cb, ob = memo[b]
+
+        opt_quarter = (2 * ca, 1 + 2 * oa)
+        opt_heptic = (3 * cb, 1 + 3 * ob)
+
+        # Prefer larger core count; on tie, fewer activations
+        if (opt_quarter[0] > opt_heptic[0] or
+            (opt_quarter[0] == opt_heptic[0] and opt_quarter[1] < opt_heptic[1])):
+            memo[x] = opt_quarter
+        else:
+            memo[x] = opt_heptic
+
+        stack.pop()
+
+    return memo[n]
+
+def solve():
+    data = sys.stdin.buffer.read().split()
+    t = int(data[0])
+    out_lines = []
+    for i in range(1, t + 1):
+        n = int(data[i])
+        c, o = solve_one(n)
+        out_lines.append(f"{c} {o}")
+    sys.stdout.write("\n".join(out_lines))
+
+if __name__ == "__main__":
+    solve()
+```
+

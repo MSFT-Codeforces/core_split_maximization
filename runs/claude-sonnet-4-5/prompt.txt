@@ -1,0 +1,58 @@
+
+You are an expert competitive programmer. 
+You will be provided with a problem statement, first analyze the problem, then provide your solution in Python. 
+Consider edge cases, time complexity, and space complexity. 
+Make sure your solution handles all constraints mentioned in the problem. 
+Your final solution should be a complete, compilable Python program in a python codeblock.
+
+**Core Split Maximization**
+
+You are given a single core with energy $n$. You may apply the following procedure any number of times (possibly zero):
+
+Choose one existing core with energy $x$ such that $x \ge 7$, then apply exactly one of the machines below (this counts as one activation):
+
+1. **Quarter-Press**: remove the chosen core and create $2$ new cores, each with energy
+   $$\left\lfloor \frac{x}{4} \right\rfloor$$
+2. **Heptic Loom**: remove the chosen core and create $3$ new cores, each with energy
+   $$\left\lfloor \frac{x}{7} \right\rfloor$$
+
+You may stop at any time; the multiset of cores you have then is the final result.
+
+For each test case, output two integers:
+
+- $C$: the maximum possible number of cores you can end with.
+- $O$: among all ways that achieve this maximum $C$, the minimum possible number of activations.
+
+It is guaranteed that this tie-break makes the answer unique.
+
+**Input Format:-**
+
+The first line contains an integer $t$ $(1 \le t \le 10^4)$ — the number of test cases.  
+Each of the next $t$ lines contains one integer $n$.
+
+**Output Format:-**
+
+For each test case, print two integers $C$ and $O$ on one line.
+
+**Constraints:-**
+
+- $1 \le t \le 10^4$
+- $1 \le n \le 10^{18}$
+
+**Examples:-**
+ - **Input:**
+```
+4
+1
+7
+28
+49
+```
+
+ - **Output:**
+```
+1 0
+3 1
+6 3
+9 4
+```

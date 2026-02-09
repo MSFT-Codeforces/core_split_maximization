@@ -1,0 +1,149 @@
+## Problem: Dual Mint Split
+
+You start with exactly one coin whose value is an integer \(n\).
+
+You may perform the following operation any number of times (possibly zero):
+
+- Choose one coin with value \(x\) such that \(x \ge 7\), then choose **exactly one** rule:
+  1. **Quad Split**: replace it with **two** coins, each of value \(\left\lfloor \dfrac{x}{4} \right\rfloor\).
+  2. **Sept Split**: replace it with **three** coins, each of value \(\left\lfloor \dfrac{x}{7} \right\rfloor\).
+
+You are allowed to stop at any time. Your final multiset of coins is whatever you have when you stop.
+
+For each test case output two integers:
+
+- \(C\): the **maximum possible number of coins** you can end up with.
+- \(O\): among all ways that achieve this maximum \(C\), the **minimum possible number of operations**.
+
+This tie-break makes the required output uniquely defined.
+
+---
+
+### Input Format
+- The first line contains an integer \(t\) \((1 \le t \le 10^4)\) — the number of test cases.
+- Each of the next \(t\) lines contains one integer \(n\) \((1 \le n \le 10^{18})\).
+
+### Output Format
+For each test case, print `C O` on its own line.
+
+---
+
+## Editorial
+
+### 1) Why you never stop early (to maximize \(C\))
+If a coin has value \(x \ge 7\), either split replaces **one** coin by **two** or **three** coins, so the number of coins increases immediately. Since there is no penalty or constraint limiting future operations, stopping while there exists a coin with \(x \ge 7\) cannot be optimal for maximizing the final coin count.
+
+Therefore, in any strategy that maximizes \(C\), you will keep applying operations until all coins have value \(\le 6\).
+
+---
+
+### 2) DP definition
+Let \(f(x) = (C_x, O_x)\) where:
+- \(C_x\) = maximum final number of coins obtainable starting from a single coin of value \(x\),
+- \(O_x\) = minimum number of operations among all strategies that achieve \(C_x\).
+
+**Base case:**  
+If \(x \le 6\), no operation is allowed:
+\[
+f(x) = (1, 0)
+\]
+
+**Transition for \(x \ge 7\):**  
+Let:
+\[
+a=\left\lfloor \frac{x}{4}\right\rfloor,\quad b=\left\lfloor \frac{x}{7}\right\rfloor
+\]
+(Note: for \(x \ge 7\), both \(a \ge 1\) and \(b \ge 1\).)
+
+- If we do a **Quad Split**, we spend 1 operation and create 2 identical subproblems of value \(a\):
+  \[
+  (C,O)=\bigl(2C_a,\; 1+2O_a\bigr)
+  \]
+- If we do a **Sept Split**, we spend 1 operation and create 3 identical subproblems of value \(b\):
+  \[
+  (C,O)=\bigl(3C_b,\; 1+3O_b\bigr)
+  \]
+
+We choose the better result by:
+1) larger \(C\), and if tied  
+2) smaller \(O\).
+
+This exactly matches the output requirement.
+
+---
+
+### 3) Correctness (sketch)
+Prove by induction on \(x\).
+
+- For \(x \le 6\), no operation is possible, so \(f(x)=(1,0)\) is forced.
+- For \(x \ge 7\), the first move must be either Quad Split or Sept Split. After that move, the process splits into independent identical subproblems of smaller values (\(a\) or \(b\)). By the induction hypothesis, \(f(a)\) and \(f(b)\) give the optimal outcomes for those subproblems, so the formulas compute the best achievable \((C,O)\) for each first move. Taking the better of the two (maximize \(C\), then minimize \(O\)) yields exactly \(f(x)\).
+
+Thus the DP computes the correct pair \((C,O)\).
+
+---
+
+### 4) Complexity
+From a starting value \(n\), reachable states look like \(\left\lfloor n / (4^i 7^j)\right\rfloor\). For \(n \le 10^{18}\), the number of distinct such states per test case is small (at most a few hundred in practice). We compute each state once with memoization, so runtime per test case is tiny.
+
+To keep memory bounded even for \(t=10^4\), we use a **per-test** memo table.
+
+---
+
+## Reference Implementation (Python 3)
+
+```python
+import sys
+
+def solve_one(n: int):
+    # Per-test memo: memo[x] = (max_coins, min_ops_for_that_max)
+    memo = {i: (1, 0) for i in range(1, 7)}  # x <= 6
+
+    # Iterative DFS stack to compute f(n) with memoization.
+    stack = [n]
+    while stack:
+        x = stack[-1]
+
+        if x in memo:
+            stack.pop()
+            continue
+
+        # x >= 7 here (otherwise it would be in memo already)
+        a = x // 4
+        b = x // 7
+
+        if a not in memo:
+            stack.append(a)
+            continue
+        if b not in memo:
+            stack.append(b)
+            continue
+
+        ca, oa = memo[a]
+        cb, ob = memo[b]
+
+        opt1 = (2 * ca, 1 + 2 * oa)  # Quad Split
+        opt2 = (3 * cb, 1 + 3 * ob)  # Sept Split
+
+        # Choose larger coin count; if tie, choose fewer operations
+        if opt1[0] > opt2[0] or (opt1[0] == opt2[0] and opt1[1] < opt2[1]):
+            memo[x] = opt1
+        else:
+            memo[x] = opt2
+
+        stack.pop()
+
+    return memo[n]
+
+def solve():
+    data = sys.stdin.buffer.read().split()
+    t = int(data[0])
+    out = []
+    for i in range(1, t + 1):
+        n = int(data[i])
+        c, o = solve_one(n)
+        out.append(f"{c} {o}")
+    sys.stdout.write("\n".join(out))
+
+if __name__ == "__main__":
+    solve()
+```

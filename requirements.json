@@ -1,0 +1,17 @@
+{
+  "original": "https://www.codeforces.com/problemset/problem/2043/A",
+  "title": "Core Split Maximization",
+  "tags": [
+    "Dynamic Programming",
+    "Memoization",
+    "Hash Tables",
+    "Stacks and Queues",
+    "Functions and Recursion",
+    "Algorithm Complexity and Big O Notation"
+  ],
+  "model_breaking": false,
+  "time": 4,
+  "space": 32,
+  "new_colab_link": "https://colab.research.google.com/drive/1fzGkf6td6M30rvzKwr4I-gUfXGFgFVJF",
+  "github_link": "https://github.com/MSFT-Codeforces/core_split_maximization"
+}

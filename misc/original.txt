@@ -1,0 +1,92 @@
+**Problem Statement**
+You start with exactly one coin whose value is an integer \(n\).
+
+You may apply the following operation any number of times (possibly zero):
+
+- Choose one coin with value \(x\) such that \(x > 3\), and replace it with **two** coins, each having value \(\left\lfloor \dfrac{x}{4} \right\rfloor\).
+
+For each test case, determine the **maximum possible number of coins** you can obtain after applying the operation optimally.
+
+**Input Format**
+- The first line contains an integer \(t\) \((1 \le t \le 10^4)\) — the number of test cases.
+- Each of the next \(t\) lines contains one integer \(n\) \((1 \le n \le 10^{18})\).
+
+**Output Format**
+For each test case, output one integer — the maximum number of coins obtainable.
+
+**Examples**
+Input:
+```
+4
+1
+5
+16
+1000000000000000000
+```
+
+Output:
+```
+1
+2
+4
+536870912
+```
+
+**Editorial**
+If a coin has value \(x > 3\), applying the operation always increases the number of coins (from 1 to 2), so it is always beneficial to transform such a coin.
+
+Observe what happens if we repeatedly transform coins:
+- After 1 transformation of a coin with value \(x\), we get \(2\) coins of value \(\left\lfloor x/4 \right\rfloor\).
+- After 2 transformations (transforming the resulting coins as well), we get \(4\) coins of value \(\left\lfloor x/16 \right\rfloor\).
+- And so on.
+
+So we can simulate this “in bulk” by tracking just:
+- the current coin value \(x\) (all coins have the same value in this process), and
+- the current number of coins \(ans\).
+
+While \(x > 3\):
+- set \(x \leftarrow \lfloor x/4 \rfloor\)
+- set \(ans \leftarrow 2 \cdot ans\)
+
+This loop runs \(O(\log_4 n)\) times, which is fast enough.
+
+A direct formula is also possible: the number of divisions by 4 needed until the value becomes \(\le 3\) equals \(\lfloor \log_4 n \rfloor\), so the answer is \(2^{\lfloor \log_4 n \rfloor}\). However, using floating-point logarithms may cause precision errors, so an integer process (loop/recursion) is safer.
+
+We can implement the same logic recursively:
+\[
+f(x)=
+\begin{cases}
+1, & x \le 3 \\
+2 \cdot f(\lfloor x/4 \rfloor), & x>3
+\end{cases}
+\]
+and memoize results to reuse computations across test cases.
+
+**Code**
+```python
+import sys
+
+def solve():
+    sys.setrecursionlimit(1_000_000)
+    input_data = sys.stdin.read().strip().split()
+    t = int(input_data[0])
+    ns = list(map(int, input_data[1:]))
+
+    memo = {1: 1, 2: 1, 3: 1}
+
+    def dfs(x: int) -> int:
+        if x <= 3:
+            return 1
+        if x in memo:
+            return memo[x]
+        memo[x] = 2 * dfs(x // 4)
+        return memo[x]
+
+    out_lines = []
+    for n in ns[:t]:
+        out_lines.append(str(dfs(n)))
+    sys.stdout.write("\n".join(out_lines))
+
+if __name__ == "__main__":
+    solve()
+```

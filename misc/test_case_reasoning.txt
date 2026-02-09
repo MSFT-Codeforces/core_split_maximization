@@ -1,0 +1,64 @@
+### 1) Input range boundaries (min/max)
+
+- **Minimum energies where no move is legal**: for any `n < 7`, you must output `C=1, O=0`. This catches off-by-one on the condition `x ≥ 7`.
+- **Smallest splittable energy**: `n = 7` is the first legal activation; both machines yield children of energy `1` (`⌊7/4⌋=1`, `⌊7/7⌋=1`). This tests correct floor behavior and that the solution considers both options.
+- **Very large `n` near `10^18`**:
+  - Must use 64-bit (or bigger) for `n`, and also for the outputs.
+  - Maximum core count can reach about `3^21 ≈ 1.0e10` (since `7^21 ≤ 10^18 < 7^22`), so **`C` does not fit 32-bit**.
+  - The minimum-activation tie value `O` can also be huge in magnitude (potentially on the order of billions in cases where the optimal strategy yields ~`1e10` leaves), so it also needs 64-bit.
+- **Maximum `t` = `10^4`**: include mixes of tiny and huge `n` to ensure the per-test work is truly ~`O(log n)` and not something proportional to `C` or the number of produced cores.
+
+---
+
+### 2) Structural edge cases (thresholds, flooring, duplicates in the batch)
+
+Since each test is a single integer, “sorted/reversed arrays” don’t apply directly, but **structural edge behavior** comes from thresholds and floor divisions:
+
+- **Near the legality threshold**: `n = 6, 7, 8` to catch `x ≥ 7` mistakes.
+- **Where children become (un)splittable**:
+  - Quarter-Press children are splittable iff `x ≥ 28` (because `⌊x/4⌋ ≥ 7`).
+  - Heptic Loom children are splittable iff `x ≥ 49` (because `⌊x/7⌋ ≥ 7`).
+  - Values around **27/28** and **48/49** are key; they often flip which operation enables further splitting.
+- **Floor “boundary” values** around multiples of 4 and 7 at multiple scales:
+  - `x = 4k-1, 4k, 4k+1` and `x = 7k-1, 7k, 7k+1`.
+  - These expose incorrect use of floating division or rounding instead of integer floor.
+- **Duplicate testcases in the input**:
+  - Repeating the same `n` many times checks memoization correctness and that no global state is accidentally mutated between testcases.
+
+---
+
+### 3) Stress conditions / worst-case patterns
+
+Important stress here is not recursion depth (it’s small), but **preventing solutions from simulating the process**:
+
+- **High-branching optimal outcomes**:
+  - For large enough `n` (e.g., `n ≥ 7^21`), a strategy heavy on Heptic Loom can yield `C` around `1e10`. Any solution that tries to actually build/process all cores will time out or run out of memory; tests should force this failure mode.
+- **Powers and near-powers**:
+  - `n` near `4^k` and `7^k` (and `±1`) create long, clean chains of repeated floors, excellent for validating recurrence correctness.
+- **Mixed-factor values**:
+  - `n` near `4^a * 7^b` (and neighbors) encourages mixed use of both machines across levels; this stresses solvers that assume a single operation is always optimal.
+- **Knife-edge cascades near 7**:
+  - Values crafted so that after several divisions, results hover around 6/7/8 expose wrong stopping logic and off-by-one in repeated transitions.
+
+---
+
+### 4) Common implementation mistakes these tests should detect
+
+- **Off-by-one on activation legality (`x ≥ 7`)**: must include cases where some intermediate node energy becomes exactly 7.
+- **Greedy fallacy (“always take Heptic Loom because 3 > 2”)**:
+  - Quarter-Press can produce larger children (divide by 4 instead of 7), enabling extra future splits in ranges where `/7` would immediately drop below 7 (notably `28..48`).
+- **Incorrect handling of `O` (activation count)**:
+  - `O` is the number of activations (internal nodes), not a simple function like `C-1`. With mixed 2- and 3-way splits, the relationship between leaves and internal nodes is not unique, so tie-breaking cases matter.
+- **Tie-break mishandling**:
+  - There can be multiple ways to achieve the same maximum `C` but with different `O`; tests should include such scenarios so solvers must minimize `O` among max-`C` strategies.
+- **Overflow**:
+  - `C` and `O` can exceed 32-bit; intermediate computations like `3 * C(child)` must be done in 64-bit (or wider) to avoid overflow.
+- **Memoization errors**:
+  - If a solver caches only `C` and not `(C,O)`, it can fail tie-break cases.
+  - If caching is global and not handled carefully across `t=1e4`, duplicates and mixed ordering can expose state bugs.
+
+---
+
+### 5) Invalid input
+
+Not applicable here: constraints guarantee valid `t` and `n`; there’s no invalid format to test unless explicitly allowed (it isn’t).

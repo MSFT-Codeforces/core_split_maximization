@@ -1,0 +1,9 @@
+# Metadata
+**Category:** - Coding
+**Topic:** - Competitive Programming
+**Subtopic:** - ["Dynamic Programming", "Memoization", "Hash Tables", "Stacks and Queues", "Functions and Recursion", "Algorithm Complexity and Big O Notation"]
+**Difficulty:** - Hard
+**Languages:** - Python
+**Number of Approaches:** - 3, ($O(2^m \cdot m!)$ -> $O(2^d)$, where $d = O(\log n)$ -> $O(S)$, where typically $S = O(\log^2 n)$)
+**Number of Chains:** - 8
+**Model-Breaking:** - False
